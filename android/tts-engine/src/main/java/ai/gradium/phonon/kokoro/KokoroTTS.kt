@@ -151,9 +151,30 @@ class KokoroTTS private constructor(
             }
             val voiceFiles = File(dir, "voices").listFiles()?.filter { it.isFile && it.name.endsWith(".bin") }
                 ?.map { it.name.removeSuffix(".bin") }?.sorted().orEmpty()
+            installPredictors(context, dir)
             val handle = KokoroNative.nativeLoad(dir.path, nativeLibDir)
             check(handle != 0L) { "KokoroNative.nativeLoad returned 0" }
             return KokoroTTS(handle, vocab, voiceFiles)
         }
+
+        /**
+         * Copy the APK's per-sentence AdaIN statistics predictors (assets/kokoro/VOICE.pred) into the
+         * bundle's stats/, where the native engine looks for them when a voice is set. Without one, a
+         * voice uses its held statistics, which make short or shouted sentences come out too quiet.
+         */
+        private fun installPredictors(context: Context, dir: File) {
+            val assets = context.assets
+            for (name in assets.list(PREDICTOR_ASSETS).orEmpty().filter { it.endsWith(".pred") }) {
+                val target = File(dir, "stats/$name")
+                val bytes = assets.open("$PREDICTOR_ASSETS/$name").use { it.readBytes() }
+                if (target.isFile && target.length() == bytes.size.toLong() && target.readBytes().contentEquals(bytes)) continue
+                val part = File(dir, "stats/$name.part")
+                part.writeBytes(bytes)
+                check(part.renameTo(target)) { "Cannot install $name" }
+                Log.i(TAG, "Installed sentence statistics predictor $name")
+            }
+        }
+
+        private const val PREDICTOR_ASSETS = "kokoro"
     }
 }

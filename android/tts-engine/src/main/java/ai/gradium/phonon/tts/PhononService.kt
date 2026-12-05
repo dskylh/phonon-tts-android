@@ -80,8 +80,9 @@ class PhononService : TextToSpeechService() {
         }
         try {
             var sent = false
-            fun sentences(synthesize: (String, (FloatArray) -> Boolean) -> Unit) = SentenceSpeech(
-                request.speechRate, callback.maxBufferSize, { stopped }, synthesize,
+            // rate: what Sonic stretches the audio by afterwards (100 = untouched).
+            fun sentences(rate: Int = request.speechRate, synthesize: (String, (FloatArray) -> Boolean) -> Unit) = SentenceSpeech(
+                rate, callback.maxBufferSize, { stopped }, synthesize,
                 { bytes, n -> sent = true; callback.audioAvailable(bytes, 0, n) == TextToSpeech.SUCCESS },
                 { frame, start, end ->
                     if (android.os.Build.VERSION.SDK_INT >= 26) callback.rangeStart(frame, start, end)
@@ -91,7 +92,12 @@ class PhononService : TextToSpeechService() {
             // before any audio went out, the CPU speaks instead (the NPU engine disables itself after a failure).
             val onNpu = when {
                 Kokoro.wanted(this, lang) -> {
-                    try { Kokoro.use(this) { kokoro -> sentences { sentence, pcm -> SpeechStats.kokoro.incrementAndGet(); kokoro.speak(sentence, onPcm = pcm) } } }
+                    try { Kokoro.use(this) { kokoro ->
+                        // Kokoro sets the pace itself (its duration predictor), which sounds more natural than
+                        // stretching and generates less audio at faster rates; Sonic is left out.
+                        val speed = SpeechAudio.factor(request.speechRate)
+                        sentences(100) { sentence, pcm -> SpeechStats.kokoro.incrementAndGet(); kokoro.speak(sentence, speed, onPcm = pcm) }
+                    } }
                     catch (e: Exception) { if (sent || stopped) throw e; Log.w(TAG, "Kokoro NPU failed, retrying on the CPU", e); null }
                 }
                 Npu.wanted(this, lang) -> {

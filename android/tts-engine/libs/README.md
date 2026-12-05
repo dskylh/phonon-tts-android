@@ -1,12 +1,14 @@
 # ptts-release.aar & kokoro-npu-release.aar (Snapdragon NPU engines)
 
 `ptts-release.aar`, sha256 `9b3fff7184041fe36796e1baa83b10464b3ec5967ad6fe0213550c2b7452b9c5`.
-`kokoro-npu-release.aar`, sha256 `af92e2454dc0ab46a88b2ec08223ee4988f980a3c7525dab4180ae2ae20579c2`.
+`kokoro-npu-release.aar`, sha256 `90c6cd0c3af05656f62b71dfb87ab2873bf6368e1f5568509512bf54ed04813c`.
 
 ## kokoro-npu-release.aar (Kokoro-82M on the Snapdragon NPU)
 
+Only `jni/arm64-v8a/libkokoro_npu.so` changed since sha256 `af92e245…`; the app ships the af_heart predictor as `src/main/assets/kokoro/af_heart.pred` (1,460,340 bytes) and `KokoroTTS.load` copies it into the bundle's `stats/`.
+
 Contains `jni/arm64-v8a/`:
-- `libkokoro_npu.so`: JNI runner for Kokoro-82M (int8 ONNX CPU front end + harmonic source + iSTFT, QNN HTP v73 `vocoder_b32`/`vocoder_b128` context binary, streamed per window with supplied per-voice AdaIN statistics). Built with NDK r28c, QAIRT 2.50.0.260828 headers, ONNX Runtime 1.32.0 headers.
+- `libkokoro_npu.so`: JNI runner for Kokoro-82M (int8 ONNX CPU front end + harmonic source + iSTFT, QNN HTP v73 `vocoder_b32`/`vocoder_b128` context binary, streamed per window with supplied AdaIN statistics: predicted per sentence from `stats/VOICE.pred` when the voice has one, else the held per-voice set). Built from `kokoro-npu` commit `00a39b3` (`android-jni/`, stripped with `llvm-strip --strip-unneeded`) with NDK r28c, QAIRT 2.50.0.260828 headers, ONNX Runtime 1.32.0 headers.
 - `libmisaki_android.so`: Apache-2.0 Rust Misaki English G2P (from `cedgeremek/kokoro-offline-tts-android` `native/misaki-android`).
 - `libespeak-ng.so`: eSpeak NG 1.52.0 (GPL-3.0-or-later), dynamically loaded by `libmisaki_android.so` for OOV pronunciation fallback.
 
